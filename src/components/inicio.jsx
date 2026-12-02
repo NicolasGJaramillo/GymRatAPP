@@ -1,6 +1,15 @@
 import { useState } from "react"
-import { CalendarDays, Check, Dumbbell, Pencil, Plus, Trash2 } from "lucide-react"
-import { Link } from "react-router-dom"
+import {
+  CalendarDays,
+  Check,
+  Dumbbell,
+  Loader2,
+  LogOut,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
 
 import { DialogoNuevaRutina } from "@/components/inicio/dialogo-nueva-rutina.jsx"
 import { DialogoRegistrarDiaAnterior } from "@/components/inicio/dialogo-registrar-dia-anterior.jsx"
@@ -22,11 +31,23 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { useEntrenosGuardados } from "@/hooks/useEntrenosGuardados.js"
 import { useRutinas } from "@/hooks/useRutinas.js"
+import { useSesion } from "@/hooks/useSesion.js"
 
 export default function Inicio() {
-  const { entrenosGuardados, eliminarEntreno } = useEntrenosGuardados()
+  const navegar = useNavigate()
+  const { sesion, cerrarSesion } = useSesion()
+  const {
+    entrenosGuardados,
+    cargandoEntrenos,
+    errorEntrenos,
+    recargarEntrenos,
+    eliminarEntreno,
+  } = useEntrenosGuardados()
   const {
     rutinas,
+    cargandoRutinas,
+    errorRutinas,
+    recargarRutinas,
     agregarRutina,
     renombrarRutina,
     eliminarRutina,
@@ -34,6 +55,8 @@ export default function Inicio() {
   const [estaEnModoEdicion, setEstaEnModoEdicion] = useState(false)
   const [rutinaParaRenombrar, setRutinaParaRenombrar] = useState(null)
   const [rutinaParaEliminar, setRutinaParaEliminar] = useState(null)
+  const [estaEliminandoRutina, setEstaEliminandoRutina] = useState(false)
+  const [mensajeErrorAlEliminar, setMensajeErrorAlEliminar] = useState("")
   const entrenosAnteriores = [...entrenosGuardados]
     .sort((primerEntreno, segundoEntreno) =>
       segundoEntreno.fecha.localeCompare(primerEntreno.fecha),
@@ -46,16 +69,47 @@ export default function Inicio() {
     month: "long",
   })
 
+  async function manejarCierreDeSesion() {
+    const { error } = await cerrarSesion()
+
+    if (error) {
+      console.error("No se pudo cerrar la sesión.", error)
+    }
+
+    navegar("/login", { replace: true })
+  }
+
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-8 px-5 py-10">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          Registro de entrenos
-        </h1>
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CalendarDays className="size-4" aria-hidden="true" />
-          <span>{fechaDeHoy}</span>
-        </p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-2">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">
+            Registro de entrenos
+          </h1>
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CalendarDays className="size-4" aria-hidden="true" />
+            <span>{fechaDeHoy}</span>
+          </p>
+          {sesion?.user?.email ? (
+            <p
+              className="truncate text-xs text-muted-foreground"
+              title={sesion.user.email}
+            >
+              {sesion.user.email}
+            </p>
+          ) : null}
+        </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="mt-1 shrink-0 rounded-full text-muted-foreground"
+          aria-label="Cerrar sesión"
+          onClick={manejarCierreDeSesion}
+        >
+          <LogOut aria-hidden="true" />
+        </Button>
       </header>
 
       <section className="space-y-3" aria-labelledby="titulo-entreno-hoy">
@@ -72,6 +126,7 @@ export default function Inicio() {
             variant="ghost"
             size="sm"
             className="h-8 rounded-full px-2 text-muted-foreground"
+            disabled={cargandoRutinas}
             onClick={() => setEstaEnModoEdicion(!estaEnModoEdicion)}
           >
             {estaEnModoEdicion ? (
@@ -83,7 +138,27 @@ export default function Inicio() {
           </Button>
         </div>
 
-        {rutinas.length === 0 ? (
+        {cargandoRutinas ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            Cargando rutinas...
+          </p>
+        ) : errorRutinas ? (
+          <div className="flex items-center justify-between gap-3">
+            <p role="alert" className="text-sm text-destructive">
+              No se pudieron cargar las rutinas.
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 shrink-0 rounded-full px-2 text-muted-foreground"
+              onClick={recargarRutinas}
+            >
+              Reintentar
+            </Button>
+          </div>
+        ) : rutinas.length === 0 ? (
           <p className="text-sm leading-relaxed text-muted-foreground">
             Aún no tienes rutinas. Crea la primera.
           </p>
@@ -148,8 +223,15 @@ export default function Inicio() {
         )}
 
         <div className="grid grid-cols-2 gap-2">
-          <DialogoNuevaRutina rutinas={rutinas} alCrear={agregarRutina} />
-          <DialogoRegistrarDiaAnterior rutinas={rutinas} />
+          <DialogoNuevaRutina
+            rutinas={rutinas}
+            alCrear={agregarRutina}
+            deshabilitado={cargandoRutinas || Boolean(errorRutinas)}
+          />
+          <DialogoRegistrarDiaAnterior
+            rutinas={rutinas}
+            deshabilitado={cargandoRutinas || Boolean(errorRutinas)}
+          />
         </div>
       </section>
 
@@ -166,8 +248,9 @@ export default function Inicio() {
       <AlertDialog
         open={rutinaParaEliminar !== null}
         onOpenChange={(abiertoAhora) => {
-          if (!abiertoAhora) {
+          if (!abiertoAhora && !estaEliminandoRutina) {
             setRutinaParaEliminar(null)
+            setMensajeErrorAlEliminar("")
           }
         }}
       >
@@ -180,23 +263,50 @@ export default function Inicio() {
             </AlertDialogDescription>
           </AlertDialogHeader>
 
+          {mensajeErrorAlEliminar ? (
+            <p role="alert" className="text-sm text-destructive">
+              {mensajeErrorAlEliminar}
+            </p>
+          ) : null}
+
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-10 rounded-full">
+            <AlertDialogCancel
+              className="h-10 rounded-full"
+              disabled={estaEliminandoRutina}
+            >
               Cancelar
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               className="h-10 rounded-full"
-              onClick={() => {
-                if (!rutinaParaEliminar) {
+              disabled={estaEliminandoRutina}
+              onClick={async (evento) => {
+                evento.preventDefault()
+
+                if (!rutinaParaEliminar || estaEliminandoRutina) {
                   return
                 }
 
-                eliminarRutina(rutinaParaEliminar.id)
-                setRutinaParaEliminar(null)
+                setEstaEliminandoRutina(true)
+                setMensajeErrorAlEliminar("")
+
+                try {
+                  const seElimino = await eliminarRutina(rutinaParaEliminar.id)
+
+                  if (!seElimino) {
+                    setMensajeErrorAlEliminar(
+                      "No se pudo eliminar la rutina. Inténtalo de nuevo.",
+                    )
+                    return
+                  }
+
+                  setRutinaParaEliminar(null)
+                } finally {
+                  setEstaEliminandoRutina(false)
+                }
               }}
             >
-              Eliminar
+              {estaEliminandoRutina ? "Eliminando..." : "Eliminar"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -210,7 +320,27 @@ export default function Inicio() {
           Entrenos anteriores
         </h2>
 
-        {entrenosAnteriores.length === 0 ? (
+        {cargandoEntrenos ? (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+            Cargando entrenos...
+          </p>
+        ) : errorEntrenos ? (
+          <div className="flex items-center justify-between gap-3">
+            <p role="alert" className="text-sm text-destructive">
+              No se pudieron cargar los entrenos.
+            </p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 shrink-0 rounded-full px-2 text-muted-foreground"
+              onClick={recargarEntrenos}
+            >
+              Reintentar
+            </Button>
+          </div>
+        ) : entrenosAnteriores.length === 0 ? (
           <p className="text-sm leading-relaxed text-muted-foreground">
             Aún no has guardado ningún día. Elige una rutina para empezar.
           </p>

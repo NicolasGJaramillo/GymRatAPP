@@ -20,31 +20,47 @@ export function DialogoAgregarEjercicio({
   const [estaAbierto, setEstaAbierto] = useState(false)
   const [nombreNuevoEjercicio, setNombreNuevoEjercicio] = useState("")
   const [guardarEnLaRutina, setGuardarEnLaRutina] = useState(false)
+  const [mensajeError, setMensajeError] = useState("")
+  const [estaGuardando, setEstaGuardando] = useState(false)
   const nombreNormalizado = nombreNuevoEjercicio.trim()
 
   function cambiarEstadoDelDialogo(abiertoAhora) {
     if (!abiertoAhora) {
       setNombreNuevoEjercicio("")
       setGuardarEnLaRutina(false)
+      setMensajeError("")
     }
 
     setEstaAbierto(abiertoAhora)
   }
 
-  function manejarEnvio(eventoFormulario) {
+  async function manejarEnvio(eventoFormulario) {
     eventoFormulario.preventDefault()
 
-    if (!nombreNormalizado) {
+    if (!nombreNormalizado || estaGuardando) {
       return
     }
 
-    alAgregarEjercicio(nombreNormalizado)
+    setEstaGuardando(true)
 
-    if (guardarEnLaRutina) {
-      alGuardarEnLaRutina(nombreNormalizado)
+    try {
+      if (guardarEnLaRutina) {
+        const seGuardoEnLaRutina =
+          await alGuardarEnLaRutina(nombreNormalizado)
+
+        if (!seGuardoEnLaRutina) {
+          setMensajeError(
+            "No se pudo guardar el ejercicio en la rutina. Inténtalo de nuevo.",
+          )
+          return
+        }
+      }
+
+      alAgregarEjercicio(nombreNormalizado)
+      cambiarEstadoDelDialogo(false)
+    } finally {
+      setEstaGuardando(false)
     }
-
-    cambiarEstadoDelDialogo(false)
   }
 
   return (
@@ -79,11 +95,21 @@ export function DialogoAgregarEjercicio({
                 autoComplete="off"
                 autoFocus
                 value={nombreNuevoEjercicio}
-                onChange={(evento) =>
+                aria-invalid={Boolean(mensajeError)}
+                onChange={(evento) => {
                   setNombreNuevoEjercicio(evento.target.value)
-                }
+
+                  if (mensajeError) {
+                    setMensajeError("")
+                  }
+                }}
                 placeholder="Ejemplo: Peso muerto"
               />
+              {mensajeError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {mensajeError}
+                </p>
+              ) : null}
             </div>
 
             <div className="flex items-start gap-2">
@@ -108,6 +134,7 @@ export function DialogoAgregarEjercicio({
                 type="button"
                 variant="outline"
                 className="h-10 rounded-full"
+                disabled={estaGuardando}
                 onClick={() => cambiarEstadoDelDialogo(false)}
               >
                 Cancelar
@@ -115,9 +142,9 @@ export function DialogoAgregarEjercicio({
               <Button
                 type="submit"
                 className="h-10 rounded-full"
-                disabled={!nombreNormalizado}
+                disabled={!nombreNormalizado || estaGuardando}
               >
-                Agregar
+                {estaGuardando ? "Agregando..." : "Agregar"}
               </Button>
             </DialogFooter>
           </form>

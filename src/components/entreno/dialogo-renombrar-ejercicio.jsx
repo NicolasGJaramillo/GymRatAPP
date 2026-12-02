@@ -18,6 +18,7 @@ export function DialogoRenombrarEjercicio({ nombreActual, alRenombrar }) {
   const [nombre, setNombre] = useState(nombreActual)
   const [actualizarEnLaRutina, setActualizarEnLaRutina] = useState(false)
   const [mensajeError, setMensajeError] = useState("")
+  const [estaGuardando, setEstaGuardando] = useState(false)
   const nombreNormalizado = nombre.trim()
 
   function cambiarEstadoDelDialogo(abiertoAhora) {
@@ -30,7 +31,7 @@ export function DialogoRenombrarEjercicio({ nombreActual, alRenombrar }) {
     setEstaAbierto(abiertoAhora)
   }
 
-  function manejarEnvio(eventoFormulario) {
+  async function manejarEnvio(eventoFormulario) {
     eventoFormulario.preventDefault()
 
     if (!nombreNormalizado) {
@@ -43,8 +44,23 @@ export function DialogoRenombrarEjercicio({ nombreActual, alRenombrar }) {
       return
     }
 
-    alRenombrar(nombreNormalizado, actualizarEnLaRutina)
-    cambiarEstadoDelDialogo(false)
+    setEstaGuardando(true)
+
+    try {
+      const seGuardo = await alRenombrar(
+        nombreNormalizado,
+        actualizarEnLaRutina,
+      )
+
+      if (!seGuardo) {
+        setMensajeError("No se pudo guardar el nombre del ejercicio.")
+        return
+      }
+
+      cambiarEstadoDelDialogo(false)
+    } finally {
+      setEstaGuardando(false)
+    }
   }
 
   return (
@@ -120,6 +136,7 @@ export function DialogoRenombrarEjercicio({ nombreActual, alRenombrar }) {
                 type="button"
                 variant="outline"
                 className="h-10 rounded-full"
+                disabled={estaGuardando}
                 onClick={() => cambiarEstadoDelDialogo(false)}
               >
                 Cancelar
@@ -127,9 +144,9 @@ export function DialogoRenombrarEjercicio({ nombreActual, alRenombrar }) {
               <Button
                 type="submit"
                 className="h-10 rounded-full"
-                disabled={!nombreNormalizado}
+                disabled={!nombreNormalizado || estaGuardando}
               >
-                Guardar
+                {estaGuardando ? "Guardando..." : "Guardar"}
               </Button>
             </DialogFooter>
           </form>

@@ -1,40 +1,97 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
-export const CLAVE_ENTRENOS_GUARDADOS = "gym.entrenos.v1"
+import { useSesion } from "@/hooks/useSesion.js"
+import { importarDatosLocalesSiHacenFalta } from "@/lib/importarDatosLocales.js"
+import { supabase } from "@/lib/supabaseClient.js"
 
-function leerEntrenosGuardados() {
-  try {
-    const contenidoGuardado = window.localStorage.getItem(
-      CLAVE_ENTRENOS_GUARDADOS,
-    )
+async function consultarEntrenosGuardados(idUsuario) {
+  const { data, error } = await supabase
+    .from("entrenos")
+    .select("id, fecha, rutina, ejercicios")
+    .eq("user_id", idUsuario)
+    .order("fecha", { ascending: false })
+    .order("creado_en", { ascending: false })
 
-    if (!contenidoGuardado) {
-      return []
-    }
-
-    const entrenosGuardados = JSON.parse(contenidoGuardado)
-
-    return Array.isArray(entrenosGuardados) ? entrenosGuardados : []
-  } catch (error) {
-    console.error("No se pudieron leer los entrenos guardados.", error)
-    return []
+  if (error) {
+    throw error
   }
+
+  return data ?? []
 }
 
 export function useEntrenosGuardados() {
-  const [entrenosGuardados, setEntrenosGuardados] = useState(
-    leerEntrenosGuardados,
-  )
+  const { sesion } = useSesion()
+  const idUsuario = sesion?.user?.id ?? null
+  const [entrenosGuardados, setEntrenosGuardados] = useState([])
+  const [cargandoEntrenos, setCargandoEntrenos] = useState(true)
+  const [errorEntrenos, setErrorEntrenos] = useState(null)
+  const [intentoDeCarga, setIntentoDeCarga] = useState(0)
 
-  function guardarEntreno(entrenoGuardado) {
+  useEffect(() => {
+    if (!idUsuario) {
+      return undefined
+    }
+
+    let estaMontado = true
+
+    async function cargarEntrenos() {
+      setCargandoEntrenos(true)
+      setErrorEntrenos(null)
+
+      try {
+        await importarDatosLocalesSiHacenFalta(idUsuario)
+        const entrenosCargados = await consultarEntrenosGuardados(idUsuario)
+
+        if (estaMontado) {
+          setEntrenosGuardados(entrenosCargados)
+        }
+      } catch (error) {
+        console.error("No se pudieron cargar los entrenos guardados.", error)
+
+        if (estaMontado) {
+          setErrorEntrenos(error)
+        }
+      } finally {
+        if (estaMontado) {
+          setCargandoEntrenos(false)
+        }
+      }
+    }
+
+    cargarEntrenos()
+
+    return () => {
+      estaMontado = false
+    }
+  }, [idUsuario, intentoDeCarga])
+
+  function recargarEntrenos() {
+    setIntentoDeCarga((intentoActual) => intentoActual + 1)
+  }
+
+  async function guardarEntreno(entrenoGuardado) {
+    if (!idUsuario) {
+      return false
+    }
+
     try {
-      const entrenosActualizados = [...entrenosGuardados, entrenoGuardado]
+      const { data, error } = await supabase
+        .from("entrenos")
+        .insert({
+          user_id: idUsuario,
+          fecha: entrenoGuardado.fecha,
+          rutina: entrenoGuardado.rutina,
+          ejercicios: entrenoGuardado.ejercicios,
+        })
+        .select("id, fecha, rutina, ejercicios")
+        .single()
 
-      window.localStorage.setItem(
-        CLAVE_ENTRENOS_GUARDADOS,
-        JSON.stringify(entrenosActualizados),
-      )
-      setEntrenosGuardados(entrenosActualizados)
+      if (error) {
+        console.error("No se pudo guardar el entreno.", error)
+        return false
+      }
+
+      setEntrenosGuardados((entrenosActuales) => [data, ...entrenosActuales])
 
       return true
     } catch (error) {
@@ -43,17 +100,28 @@ export function useEntrenosGuardados() {
     }
   }
 
-  function eliminarEntreno(idEntreno) {
-    try {
-      const entrenosActualizados = entrenosGuardados.filter(
-        (entrenoGuardado) => entrenoGuardado.id !== idEntreno,
-      )
+  async function eliminarEntreno(idEntreno) {
+    if (!idUsuario) {
+      return false
+    }
 
-      window.localStorage.setItem(
-        CLAVE_ENTRENOS_GUARDADOS,
-        JSON.stringify(entrenosActualizados),
+    try {
+      const { error } = await supabase
+        .from("entrenos")
+        .delete()
+        .eq("id", idEntreno)
+        .eq("user_id", idUsuario)
+
+      if (error) {
+        console.error("No se pudo eliminar el entreno.", error)
+        return false
+      }
+
+      setEntrenosGuardados((entrenosActuales) =>
+        entrenosActuales.filter(
+          (entrenoGuardado) => entrenoGuardado.id !== idEntreno,
+        ),
       )
-      setEntrenosGuardados(entrenosActualizados)
 
       return true
     } catch (error) {
@@ -64,6 +132,9 @@ export function useEntrenosGuardados() {
 
   return {
     entrenosGuardados,
+    cargandoEntrenos,
+    errorEntrenos,
+    recargarEntrenos,
     guardarEntreno,
     eliminarEntreno,
   }

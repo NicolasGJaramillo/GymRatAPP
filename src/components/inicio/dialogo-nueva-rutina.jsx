@@ -12,10 +12,11 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 
-export function DialogoNuevaRutina({ rutinas, alCrear }) {
+export function DialogoNuevaRutina({ rutinas, alCrear, deshabilitado = false }) {
   const [estaAbierto, setEstaAbierto] = useState(false)
   const [nombre, setNombre] = useState("")
   const [mensajeError, setMensajeError] = useState("")
+  const [estaCreando, setEstaCreando] = useState(false)
   const nombreNormalizado = nombre.trim()
 
   function cambiarEstadoDelDialogo(abiertoAhora) {
@@ -48,7 +49,7 @@ export function DialogoNuevaRutina({ rutinas, alCrear }) {
     return ""
   }
 
-  function manejarEnvio(eventoFormulario) {
+  async function manejarEnvio(eventoFormulario) {
     eventoFormulario.preventDefault()
 
     const mensajeDeValidacion = obtenerMensajeDeError()
@@ -58,12 +59,20 @@ export function DialogoNuevaRutina({ rutinas, alCrear }) {
       return
     }
 
-    if (!alCrear(nombreNormalizado)) {
-      setMensajeError("No se pudo guardar la rutina.")
-      return
-    }
+    setEstaCreando(true)
 
-    cambiarEstadoDelDialogo(false)
+    try {
+      const seCreo = await alCrear(nombreNormalizado)
+
+      if (!seCreo) {
+        setMensajeError("No se pudo guardar la rutina.")
+        return
+      }
+
+      cambiarEstadoDelDialogo(false)
+    } finally {
+      setEstaCreando(false)
+    }
   }
 
   return (
@@ -72,6 +81,7 @@ export function DialogoNuevaRutina({ rutinas, alCrear }) {
         type="button"
         variant="outline"
         className="h-auto min-h-10 w-full rounded-full px-3 py-2 text-center leading-tight whitespace-normal"
+        disabled={deshabilitado}
         onClick={() => setEstaAbierto(true)}
       >
         <Plus aria-hidden="true" />
@@ -119,12 +129,17 @@ export function DialogoNuevaRutina({ rutinas, alCrear }) {
                 type="button"
                 variant="outline"
                 className="h-10 rounded-full"
+                disabled={estaCreando}
                 onClick={() => cambiarEstadoDelDialogo(false)}
               >
                 Cancelar
               </Button>
-              <Button type="submit" className="h-10 rounded-full">
-                Crear
+              <Button
+                type="submit"
+                className="h-10 rounded-full"
+                disabled={estaCreando}
+              >
+                {estaCreando ? "Creando..." : "Crear"}
               </Button>
             </DialogFooter>
           </form>

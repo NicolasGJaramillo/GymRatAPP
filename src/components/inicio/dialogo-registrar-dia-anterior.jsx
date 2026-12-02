@@ -14,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { obtenerFechaActualEnFormatoIso } from "@/lib/fechas.js"
 
-export function DialogoRegistrarDiaAnterior({ rutinas }) {
+export function DialogoRegistrarDiaAnterior({ rutinas, deshabilitado = false }) {
   const navegar = useNavigate()
   const fechaDeHoyEnFormatoIso = obtenerFechaActualEnFormatoIso()
   const [estaAbierto, setEstaAbierto] = useState(false)
@@ -52,6 +52,7 @@ export function DialogoRegistrarDiaAnterior({ rutinas }) {
         type="button"
         variant="outline"
         className="h-auto min-h-10 w-full rounded-full px-3 py-2 text-center leading-tight whitespace-normal"
+        disabled={deshabilitado}
         onClick={() => setEstaAbierto(true)}
       >
         <CalendarPlus aria-hidden="true" />

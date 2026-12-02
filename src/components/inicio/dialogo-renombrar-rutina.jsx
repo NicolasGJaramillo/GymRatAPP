@@ -19,6 +19,7 @@ export function DialogoRenombrarRutina({
 }) {
   const [nombre, setNombre] = useState(rutina.nombre)
   const [mensajeError, setMensajeError] = useState("")
+  const [estaGuardando, setEstaGuardando] = useState(false)
   const nombreNormalizado = nombre.trim()
 
   function obtenerMensajeDeError() {
@@ -44,7 +45,7 @@ export function DialogoRenombrarRutina({
     return ""
   }
 
-  function manejarEnvio(eventoFormulario) {
+  async function manejarEnvio(eventoFormulario) {
     eventoFormulario.preventDefault()
 
     const mensajeDeValidacion = obtenerMensajeDeError()
@@ -54,12 +55,20 @@ export function DialogoRenombrarRutina({
       return
     }
 
-    if (!alRenombrar(rutina.id, nombreNormalizado)) {
-      setMensajeError("No se pudo guardar el nombre.")
-      return
-    }
+    setEstaGuardando(true)
 
-    alCerrar()
+    try {
+      const seGuardo = await alRenombrar(rutina.id, nombreNormalizado)
+
+      if (!seGuardo) {
+        setMensajeError("No se pudo guardar el nombre.")
+        return
+      }
+
+      alCerrar()
+    } finally {
+      setEstaGuardando(false)
+    }
   }
 
   return (
@@ -103,12 +112,17 @@ export function DialogoRenombrarRutina({
               type="button"
               variant="outline"
               className="h-10 rounded-full"
+              disabled={estaGuardando}
               onClick={alCerrar}
             >
               Cancelar
             </Button>
-            <Button type="submit" className="h-10 rounded-full">
-              Guardar
+            <Button
+              type="submit"
+              className="h-10 rounded-full"
+              disabled={estaGuardando}
+            >
+              {estaGuardando ? "Guardando..." : "Guardar"}
             </Button>
           </DialogFooter>
         </form>

@@ -1,19 +1,91 @@
-# React + Vite
+# GymRatApp
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Aplicación web para registrar entrenos de gimnasio. Permite crear rutinas con
+ejercicios sugeridos, registrar las series de cada ejercicio (kilos,
+repeticiones y series hechas), guardar el entreno del día o de un día anterior,
+y consultar el historial de entrenos guardados.
 
-Currently, two official plugins are available:
+Cada persona inicia sesión con correo y contraseña, y ve únicamente sus propias
+rutinas y entrenos. Los datos se guardan en Supabase.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Requisitos
 
-## React Compiler
+- Node.js 20 o superior
+- Una cuenta y un proyecto en [Supabase](https://supabase.com)
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+## Cómo correrla en local
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
+1. Instala las dependencias:
 
-## Expanding the ESLint configuration
+   ```bash
+   npm install
+   ```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+2. Copia el archivo de ejemplo y completa los valores de tu proyecto de
+   Supabase:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+   En Windows (PowerShell):
+
+   ```powershell
+   Copy-Item .env.example .env.local
+   ```
+
+3. Inicia el servidor de desarrollo:
+
+   ```bash
+   npm run dev
+   ```
+
+4. Abre la dirección que muestra Vite (por defecto `http://localhost:5173`).
+
+## Variables de entorno
+
+El archivo `.env.local` necesita estas variables (los valores se obtienen en
+Supabase: **Project Settings → API**):
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+
+`.env.local` está ignorado por git y no debe subirse al repositorio.
+
+## Scripts disponibles
+
+- `npm run dev`: inicia el servidor de desarrollo.
+- `npm run build`: genera la versión de producción en `dist`.
+- `npm run preview`: sirve localmente la versión de producción.
+- `npm run lint`: revisa el código con ESLint.
+
+## Configuración de Supabase
+
+1. Ejecuta el contenido de `supabase/esquema-inicial.sql` en **SQL Editor** de
+   Supabase. Crea las tablas `rutinas` y `entrenos`, sus índices y las políticas
+   de seguridad por fila.
+2. Activa el inicio de sesión con correo en **Authentication → Sign In /
+   Providers → Email**.
+
+Al entrar por primera vez, cada cuenta empieza con las rutinas Pierna, Pecho y
+Espalda. Si en el navegador existen datos de la versión anterior de la app, se
+importan una sola vez a la primera cuenta que inicie sesión en ese dispositivo.
+
+## Despliegue
+
+El proyecto incluye la configuración necesaria para que las rutas de
+`react-router-dom` funcionen al recargar la página:
+
+- `vercel.json`: reescribe todas las rutas a `/index.html` (Vercel).
+- `public/_redirects`: regla equivalente para Netlify.
+
+En el hosting, configura las variables de entorno `VITE_SUPABASE_URL` y
+`VITE_SUPABASE_PUBLISHABLE_KEY` con los mismos valores de `.env.local`.
+
+## Tecnologías
+
+- React + Vite
+- Tailwind CSS
+- shadcn/ui
+- react-router-dom
+- Supabase

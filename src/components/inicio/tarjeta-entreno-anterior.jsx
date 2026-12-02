@@ -31,6 +31,8 @@ function laSerieTieneDatos(serie) {
 export function TarjetaEntrenoAnterior({ entreno, alEliminar }) {
   const [estaConfirmandoEliminacion, setEstaConfirmandoEliminacion] =
     useState(false)
+  const [estaEliminando, setEstaEliminando] = useState(false)
+  const [mensajeError, setMensajeError] = useState("")
   const fechaFormateada = formatearFechaEnEspanol(entreno.fecha)
   const ejerciciosConDatos = (entreno.ejercicios ?? [])
     .map((ejercicio) => ({
@@ -108,7 +110,15 @@ export function TarjetaEntrenoAnterior({ entreno, alEliminar }) {
 
       <AlertDialog
         open={estaConfirmandoEliminacion}
-        onOpenChange={setEstaConfirmandoEliminacion}
+        onOpenChange={(abiertoAhora) => {
+          if (!abiertoAhora && !estaEliminando) {
+            setMensajeError("")
+          }
+
+          if (!estaEliminando) {
+            setEstaConfirmandoEliminacion(abiertoAhora)
+          }
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -119,19 +129,50 @@ export function TarjetaEntrenoAnterior({ entreno, alEliminar }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
 
+          {mensajeError ? (
+            <p role="alert" className="text-sm text-destructive">
+              {mensajeError}
+            </p>
+          ) : null}
+
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-10 rounded-full">
+            <AlertDialogCancel
+              className="h-10 rounded-full"
+              disabled={estaEliminando}
+            >
               Cancelar
             </AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               className="h-10 rounded-full"
-              onClick={() => {
-                setEstaConfirmandoEliminacion(false)
-                alEliminar(entreno.id)
+              disabled={estaEliminando}
+              onClick={async (evento) => {
+                evento.preventDefault()
+
+                if (estaEliminando) {
+                  return
+                }
+
+                setEstaEliminando(true)
+                setMensajeError("")
+
+                try {
+                  const seElimino = await alEliminar(entreno.id)
+
+                  if (!seElimino) {
+                    setMensajeError(
+                      "No se pudo eliminar el entreno. Inténtalo de nuevo.",
+                    )
+                    return
+                  }
+
+                  setEstaConfirmandoEliminacion(false)
+                } finally {
+                  setEstaEliminando(false)
+                }
               }}
             >
-              Eliminar
+              {estaEliminando ? "Eliminando..." : "Eliminar"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

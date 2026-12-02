@@ -13,6 +13,7 @@ import { DialogoAgregarEjercicio } from "@/components/entreno/dialogo-agregar-ej
 import { DialogoDescartarEntreno } from "@/components/entreno/dialogo-descartar-entreno.jsx"
 import { DialogoRenombrarEjercicio } from "@/components/entreno/dialogo-renombrar-ejercicio.jsx"
 import { FilaSerie } from "@/components/entreno/fila-serie.jsx"
+import { IndicadorCarga } from "@/components/indicador-carga.jsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,6 +38,73 @@ import {
 
 export default function PaginaEntreno() {
   const { idRutina } = useParams()
+  const {
+    rutinas,
+    cargandoRutinas,
+    errorRutinas,
+    recargarRutinas,
+    agregarEjercicioARutina,
+    quitarEjercicioDeRutina,
+    renombrarEjercicioDeRutina,
+  } = useRutinas()
+  const rutinaActual = rutinas.find((rutina) => rutina.id === idRutina)
+
+  if (cargandoRutinas) {
+    return <IndicadorCarga mensaje="Cargando rutina..." />
+  }
+
+  if (errorRutinas) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-5 py-10">
+        <h1 className="text-2xl font-bold tracking-tight">
+          No se pudo cargar la rutina
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Revisa tu conexión e inténtalo de nuevo.
+        </p>
+        <Button type="button" className="w-full rounded-full" onClick={recargarRutinas}>
+          Reintentar
+        </Button>
+        <Button asChild variant="outline" className="w-full rounded-full">
+          <Link to="/">Volver a inicio</Link>
+        </Button>
+      </main>
+    )
+  }
+
+  if (!rutinaActual) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-5 py-10">
+        <h1 className="text-2xl font-bold tracking-tight">
+          Rutina no encontrada
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Vuelve a inicio y elige una de las rutinas disponibles.
+        </p>
+        <Button asChild className="w-full rounded-full">
+          <Link to="/">Volver a inicio</Link>
+        </Button>
+      </main>
+    )
+  }
+
+  return (
+    <ContenidoEntreno
+      key={rutinaActual.id}
+      rutinaActual={rutinaActual}
+      agregarEjercicioARutina={agregarEjercicioARutina}
+      quitarEjercicioDeRutina={quitarEjercicioDeRutina}
+      renombrarEjercicioDeRutina={renombrarEjercicioDeRutina}
+    />
+  )
+}
+
+function ContenidoEntreno({
+  rutinaActual,
+  agregarEjercicioARutina,
+  quitarEjercicioDeRutina,
+  renombrarEjercicioDeRutina,
+}) {
   const [parametrosDeBusqueda] = useSearchParams()
   const navegar = useNavigate()
   const [estaGuardando, setEstaGuardando] = useState(false)
@@ -44,24 +112,13 @@ export default function PaginaEntreno() {
   const [estaConfirmandoEliminacion, setEstaConfirmandoEliminacion] =
     useState(false)
   const [quitarDeLaRutina, setQuitarDeLaRutina] = useState(false)
-
-  const {
-    rutinas,
-    agregarEjercicioARutina,
-    quitarEjercicioDeRutina,
-    renombrarEjercicioDeRutina,
-  } = useRutinas()
-  const rutinaActual = rutinas.find((rutina) => rutina.id === idRutina)
-  const ejerciciosSugeridos = rutinaActual?.ejercicios ?? []
   const fechaActualEnFormatoIso = obtenerFechaActualEnFormatoIso()
   const fechaDelParametro = parametrosDeBusqueda.get("fecha")
   const fechaDelEntrenoEnFormatoIso = esFechaValidaNoFutura(fechaDelParametro)
     ? fechaDelParametro
     : fechaActualEnFormatoIso
   const esDiaAnterior = fechaDelEntrenoEnFormatoIso !== fechaActualEnFormatoIso
-  const fechaDelEntreno = formatearFechaEnEspanol(
-    fechaDelEntrenoEnFormatoIso,
-  )
+  const fechaDelEntreno = formatearFechaEnEspanol(fechaDelEntrenoEnFormatoIso)
   const {
     ejercicioActual,
     totalEjercicios,
@@ -81,29 +138,13 @@ export default function PaginaEntreno() {
     irAlEjercicioSiguiente,
     obtenerEntrenoParaGuardar,
   } = useEntrenoEnCurso({
-    nombreRutina: rutinaActual?.nombre ?? "",
-    ejerciciosSugeridos,
+    nombreRutina: rutinaActual.nombre,
+    ejerciciosSugeridos: rutinaActual.ejercicios,
     fechaDelEntreno: fechaDelEntrenoEnFormatoIso,
   })
   const { guardarEntreno } = useEntrenosGuardados()
   const { bloqueador, permitirSalidaSinConfirmacion } =
     useBloqueoSalidaEntreno({ hayCambiosSinGuardar })
-
-  if (!rutinaActual) {
-    return (
-      <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-5 py-10">
-        <h1 className="text-2xl font-bold tracking-tight">
-          Rutina no encontrada
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Vuelve a inicio y elige una de las rutinas disponibles.
-        </p>
-        <Button asChild className="w-full rounded-full">
-          <Link to="/">Volver a inicio</Link>
-        </Button>
-      </main>
-    )
-  }
 
   function manejarEliminarEjercicio() {
     if (elEjercicioActualTieneDatos) {
@@ -115,21 +156,27 @@ export default function PaginaEntreno() {
     eliminarEjercicio()
   }
 
-  function manejarRenombrarEjercicio(nombreNuevo, actualizarEnLaRutina) {
+  async function manejarRenombrarEjercicio(nombreNuevo, actualizarEnLaRutina) {
     const nombreAnterior = ejercicioActual?.nombre
 
-    renombrarEjercicio(nombreNuevo)
-
     if (actualizarEnLaRutina && nombreAnterior) {
-      renombrarEjercicioDeRutina(
+      const seActualizoLaRutina = await renombrarEjercicioDeRutina(
         rutinaActual.id,
         nombreAnterior,
         nombreNuevo,
       )
+
+      if (!seActualizoLaRutina) {
+        return false
+      }
     }
+
+    renombrarEjercicio(nombreNuevo)
+
+    return true
   }
 
-  function manejarGuardarEntreno() {
+  async function manejarGuardarEntreno() {
     if (estaGuardando || totalEjercicios === 0) {
       return
     }
@@ -137,17 +184,23 @@ export default function PaginaEntreno() {
     setEstaGuardando(true)
     setMensajeDeError("")
 
-    const entrenoGuardado = obtenerEntrenoParaGuardar()
-    const seGuardoCorrectamente = guardarEntreno(entrenoGuardado)
+    try {
+      const entrenoGuardado = obtenerEntrenoParaGuardar()
+      const seGuardoCorrectamente = await guardarEntreno(entrenoGuardado)
 
-    if (seGuardoCorrectamente) {
-      permitirSalidaSinConfirmacion()
-      navegar("/", { replace: true })
-      return
+      if (seGuardoCorrectamente) {
+        permitirSalidaSinConfirmacion()
+        navegar("/", { replace: true })
+        return
+      }
+
+      setEstaGuardando(false)
+      setMensajeDeError("No se pudo guardar el entreno. Inténtalo de nuevo.")
+    } catch (error) {
+      console.error("No se pudo guardar el entreno.", error)
+      setEstaGuardando(false)
+      setMensajeDeError("No se pudo guardar el entreno. Inténtalo de nuevo.")
     }
-
-    setEstaGuardando(false)
-    setMensajeDeError("No se pudo guardar el entreno. Inténtalo de nuevo.")
   }
 
   return (
@@ -307,11 +360,14 @@ export default function PaginaEntreno() {
             <AlertDialogAction
               variant="destructive"
               className="h-10 rounded-full"
-              onClick={() => {
+              onClick={async () => {
                 const nombreEjercicio = ejercicioActual?.nombre
 
                 if (quitarDeLaRutina && nombreEjercicio) {
-                  quitarEjercicioDeRutina(rutinaActual.id, nombreEjercicio)
+                  await quitarEjercicioDeRutina(
+                    rutinaActual.id,
+                    nombreEjercicio,
+                  )
                 }
 
                 setEstaConfirmandoEliminacion(false)
