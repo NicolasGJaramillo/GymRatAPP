@@ -29,6 +29,31 @@ function crearEjerciciosIniciales(nombresDeEjercicios) {
   return nombresDeEjercicios.map((nombre) => crearEjercicio(nombre))
 }
 
+function convertirValorGuardadoATexto(valor) {
+  const numero = Number(valor)
+
+  return Number.isFinite(numero) && numero !== 0 ? String(numero) : ""
+}
+
+function crearSeriesDesdeGuardadas(seriesGuardadas) {
+  const series = (seriesGuardadas ?? []).map((serieGuardada) => ({
+    id: crearIdentificador(),
+    kilos: convertirValorGuardadoATexto(serieGuardada.kilos),
+    repeticiones: convertirValorGuardadoATexto(serieGuardada.repeticiones),
+    hecha: serieGuardada.hecha === true,
+  }))
+
+  return series.length > 0 ? series : [crearSerieVacia()]
+}
+
+function crearEjerciciosDesdeGuardados(ejerciciosGuardados) {
+  return (ejerciciosGuardados ?? []).map((ejercicioGuardado) => ({
+    id: crearIdentificador(),
+    nombre: String(ejercicioGuardado.nombre ?? ""),
+    series: crearSeriesDesdeGuardadas(ejercicioGuardado.series),
+  }))
+}
+
 function convertirAKilos(valor) {
   const kilos = Number.parseFloat(String(valor).replace(",", "."))
   return Number.isFinite(kilos) ? kilos : 0
@@ -49,17 +74,24 @@ function laSerieTieneDatos(serie) {
 
 export function useEntrenoEnCurso({
   nombreRutina,
-  ejerciciosSugeridos,
+  ejerciciosSugeridos = [],
+  ejerciciosIniciales,
   fechaDelEntreno,
 }) {
   const [ejercicios, setEjercicios] = useState(() =>
-    crearEjerciciosIniciales(ejerciciosSugeridos),
+    ejerciciosIniciales
+      ? crearEjerciciosDesdeGuardados(ejerciciosIniciales)
+      : crearEjerciciosIniciales(ejerciciosSugeridos),
   )
-  const [ejerciciosIniciales] = useState(ejercicios)
+  const [ejerciciosAlIniciar] = useState(ejercicios)
+  const [fechaDelEntrenoActual, setFechaDelEntrenoActual] =
+    useState(fechaDelEntreno)
+  const [fechaDelEntrenoAlIniciar] = useState(fechaDelEntreno)
   const [indiceEjercicioActual, setIndiceEjercicioActual] = useState(0)
 
   const hayCambiosSinGuardar =
-    JSON.stringify(ejercicios) !== JSON.stringify(ejerciciosIniciales)
+    JSON.stringify(ejercicios) !== JSON.stringify(ejerciciosAlIniciar) ||
+    fechaDelEntrenoActual !== fechaDelEntrenoAlIniciar
   const ejercicioActual = ejercicios[indiceEjercicioActual] ?? null
   const totalEjercicios = ejercicios.length
   const numeroEjercicioActual =
@@ -132,6 +164,27 @@ export function useEntrenoEnCurso({
     )
   }
 
+  function eliminarSerie(indiceSerie) {
+    setEjercicios((ejerciciosActuales) =>
+      ejerciciosActuales.map((ejercicio, indiceEjercicio) => {
+        if (indiceEjercicio !== indiceEjercicioActual) {
+          return ejercicio
+        }
+
+        if (ejercicio.series.length <= 1) {
+          return ejercicio
+        }
+
+        return {
+          ...ejercicio,
+          series: ejercicio.series.filter(
+            (serie, indiceSerieActual) => indiceSerieActual !== indiceSerie,
+          ),
+        }
+      }),
+    )
+  }
+
   function agregarEjercicio(nombreEjercicio) {
     const nombreNormalizado = nombreEjercicio.trim()
 
@@ -183,10 +236,14 @@ export function useEntrenoEnCurso({
     )
   }
 
+  function cambiarFechaDelEntreno(nuevaFecha) {
+    setFechaDelEntrenoActual(nuevaFecha)
+  }
+
   function obtenerEntrenoParaGuardar() {
     return {
       id: crearIdentificador(),
-      fecha: fechaDelEntreno,
+      fecha: fechaDelEntrenoActual,
       rutina: nombreRutina,
       ejercicios: ejercicios.map((ejercicio) => ({
         nombre: ejercicio.nombre,
@@ -207,15 +264,18 @@ export function useEntrenoEnCurso({
     puedeAvanzar,
     esUltimoEjercicio,
     hayCambiosSinGuardar,
+    fechaDelEntreno: fechaDelEntrenoActual,
     elEjercicioActualTieneDatos,
     actualizarSerie,
     alternarSerieHecha,
     agregarSerie,
+    eliminarSerie,
     agregarEjercicio,
     renombrarEjercicio,
     eliminarEjercicio,
     irAlEjercicioAnterior,
     irAlEjercicioSiguiente,
+    cambiarFechaDelEntreno,
     obtenerEntrenoParaGuardar,
   }
 }

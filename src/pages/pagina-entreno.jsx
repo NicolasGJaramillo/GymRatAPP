@@ -13,6 +13,7 @@ import { DialogoAgregarEjercicio } from "@/components/entreno/dialogo-agregar-ej
 import { DialogoDescartarEntreno } from "@/components/entreno/dialogo-descartar-entreno.jsx"
 import { DialogoRenombrarEjercicio } from "@/components/entreno/dialogo-renombrar-ejercicio.jsx"
 import { FilaSerie } from "@/components/entreno/fila-serie.jsx"
+import { HistorialEntreno } from "@/components/entreno/historial-entreno.jsx"
 import { IndicadorCarga } from "@/components/indicador-carga.jsx"
 import {
   AlertDialog,
@@ -26,10 +27,12 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
 import { useBloqueoSalidaEntreno } from "@/hooks/useBloqueoSalidaEntreno.js"
 import { useEntrenoEnCurso } from "@/hooks/useEntrenoEnCurso.js"
 import { useEntrenosGuardados } from "@/hooks/useEntrenosGuardados.js"
 import { useRutinas } from "@/hooks/useRutinas.js"
+import { obtenerEntrenosDeRutina } from "@/lib/entrenos.js"
 import {
   esFechaValidaNoFutura,
   formatearFechaEnEspanol,
@@ -37,7 +40,8 @@ import {
 } from "@/lib/fechas.js"
 
 export default function PaginaEntreno() {
-  const { idRutina } = useParams()
+  const { idRutina, idEntreno } = useParams()
+  const modoEdicion = Boolean(idEntreno)
   const {
     rutinas,
     cargandoRutinas,
@@ -47,6 +51,75 @@ export default function PaginaEntreno() {
     quitarEjercicioDeRutina,
     renombrarEjercicioDeRutina,
   } = useRutinas()
+  const {
+    entrenosGuardados,
+    cargandoEntrenos,
+    errorEntrenos,
+    recargarEntrenos,
+    guardarEntreno,
+    actualizarEntreno,
+  } = useEntrenosGuardados()
+
+  if (modoEdicion) {
+    if (cargandoEntrenos) {
+      return <IndicadorCarga mensaje="Cargando entreno..." />
+    }
+
+    if (errorEntrenos) {
+      return (
+        <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-5 py-10">
+          <h1 className="text-2xl font-bold tracking-tight">
+            No se pudo cargar el entreno
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Revisa tu conexión e inténtalo de nuevo.
+          </p>
+          <Button
+            type="button"
+            className="w-full rounded-full"
+            onClick={recargarEntrenos}
+          >
+            Reintentar
+          </Button>
+          <Button asChild variant="outline" className="w-full rounded-full">
+            <Link to="/">Volver a inicio</Link>
+          </Button>
+        </main>
+      )
+    }
+
+    const entrenoAEditar = entrenosGuardados.find(
+      (entrenoGuardado) => entrenoGuardado.id === idEntreno,
+    )
+
+    if (!entrenoAEditar) {
+      return (
+        <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-4 px-5 py-10">
+          <h1 className="text-2xl font-bold tracking-tight">
+            Entreno no encontrado
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Puede que se haya eliminado o que no pertenezca a tu cuenta.
+          </p>
+          <Button asChild className="w-full rounded-full">
+            <Link to="/">Volver a inicio</Link>
+          </Button>
+        </main>
+      )
+    }
+
+    return (
+      <ContenidoEntreno
+        key={entrenoAEditar.id}
+        modoEdicion
+        entrenoGuardado={entrenoAEditar}
+        entrenosGuardados={entrenosGuardados}
+        guardarEntreno={guardarEntreno}
+        actualizarEntreno={actualizarEntreno}
+      />
+    )
+  }
+
   const rutinaActual = rutinas.find((rutina) => rutina.id === idRutina)
 
   if (cargandoRutinas) {
@@ -92,6 +165,9 @@ export default function PaginaEntreno() {
     <ContenidoEntreno
       key={rutinaActual.id}
       rutinaActual={rutinaActual}
+      entrenosGuardados={entrenosGuardados}
+      guardarEntreno={guardarEntreno}
+      actualizarEntreno={actualizarEntreno}
       agregarEjercicioARutina={agregarEjercicioARutina}
       quitarEjercicioDeRutina={quitarEjercicioDeRutina}
       renombrarEjercicioDeRutina={renombrarEjercicioDeRutina}
@@ -101,6 +177,11 @@ export default function PaginaEntreno() {
 
 function ContenidoEntreno({
   rutinaActual,
+  modoEdicion = false,
+  entrenoGuardado,
+  entrenosGuardados,
+  guardarEntreno,
+  actualizarEntreno,
   agregarEjercicioARutina,
   quitarEjercicioDeRutina,
   renombrarEjercicioDeRutina,
@@ -111,14 +192,24 @@ function ContenidoEntreno({
   const [mensajeDeError, setMensajeDeError] = useState("")
   const [estaConfirmandoEliminacion, setEstaConfirmandoEliminacion] =
     useState(false)
+  const [estaConfirmandoCancelacion, setEstaConfirmandoCancelacion] =
+    useState(false)
   const [quitarDeLaRutina, setQuitarDeLaRutina] = useState(false)
   const fechaActualEnFormatoIso = obtenerFechaActualEnFormatoIso()
   const fechaDelParametro = parametrosDeBusqueda.get("fecha")
-  const fechaDelEntrenoEnFormatoIso = esFechaValidaNoFutura(fechaDelParametro)
-    ? fechaDelParametro
-    : fechaActualEnFormatoIso
-  const esDiaAnterior = fechaDelEntrenoEnFormatoIso !== fechaActualEnFormatoIso
-  const fechaDelEntreno = formatearFechaEnEspanol(fechaDelEntrenoEnFormatoIso)
+  const fechaInicialDelEntreno = modoEdicion
+    ? entrenoGuardado.fecha
+    : esFechaValidaNoFutura(fechaDelParametro)
+      ? fechaDelParametro
+      : fechaActualEnFormatoIso
+  const nombreRutina = modoEdicion
+    ? entrenoGuardado.rutina
+    : rutinaActual.nombre
+  const entrenosDeLaRutina = obtenerEntrenosDeRutina(
+    entrenosGuardados,
+    nombreRutina,
+    5,
+  )
   const {
     ejercicioActual,
     totalEjercicios,
@@ -127,24 +218,30 @@ function ContenidoEntreno({
     puedeAvanzar,
     esUltimoEjercicio,
     hayCambiosSinGuardar,
+    fechaDelEntreno: fechaDelEntrenoEnFormatoIso,
     elEjercicioActualTieneDatos,
     actualizarSerie,
     alternarSerieHecha,
     agregarSerie,
+    eliminarSerie,
     agregarEjercicio,
     renombrarEjercicio,
     eliminarEjercicio,
     irAlEjercicioAnterior,
     irAlEjercicioSiguiente,
+    cambiarFechaDelEntreno,
     obtenerEntrenoParaGuardar,
   } = useEntrenoEnCurso({
-    nombreRutina: rutinaActual.nombre,
-    ejerciciosSugeridos: rutinaActual.ejercicios,
-    fechaDelEntreno: fechaDelEntrenoEnFormatoIso,
+    nombreRutina,
+    ejerciciosSugeridos: modoEdicion ? [] : rutinaActual.ejercicios,
+    ejerciciosIniciales: modoEdicion ? entrenoGuardado.ejercicios : undefined,
+    fechaDelEntreno: fechaInicialDelEntreno,
   })
-  const { guardarEntreno } = useEntrenosGuardados()
   const { bloqueador, permitirSalidaSinConfirmacion } =
     useBloqueoSalidaEntreno({ hayCambiosSinGuardar })
+  const esDiaAnterior =
+    fechaDelEntrenoEnFormatoIso !== fechaActualEnFormatoIso
+  const fechaDelEntreno = formatearFechaEnEspanol(fechaDelEntrenoEnFormatoIso)
 
   function manejarEliminarEjercicio() {
     if (elEjercicioActualTieneDatos) {
@@ -159,7 +256,7 @@ function ContenidoEntreno({
   async function manejarRenombrarEjercicio(nombreNuevo, actualizarEnLaRutina) {
     const nombreAnterior = ejercicioActual?.nombre
 
-    if (actualizarEnLaRutina && nombreAnterior) {
+    if (!modoEdicion && actualizarEnLaRutina && nombreAnterior) {
       const seActualizoLaRutina = await renombrarEjercicioDeRutina(
         rutinaActual.id,
         nombreAnterior,
@@ -176,6 +273,24 @@ function ContenidoEntreno({
     return true
   }
 
+  function manejarCambioDeFecha(evento) {
+    const fechaNueva = evento.target.value
+
+    if (esFechaValidaNoFutura(fechaNueva)) {
+      cambiarFechaDelEntreno(fechaNueva)
+    }
+  }
+
+  function manejarCancelarEdicion() {
+    if (!hayCambiosSinGuardar) {
+      permitirSalidaSinConfirmacion()
+      navegar("/", { replace: true })
+      return
+    }
+
+    setEstaConfirmandoCancelacion(true)
+  }
+
   async function manejarGuardarEntreno() {
     if (estaGuardando || totalEjercicios === 0) {
       return
@@ -185,40 +300,74 @@ function ContenidoEntreno({
     setMensajeDeError("")
 
     try {
-      const entrenoGuardado = obtenerEntrenoParaGuardar()
-      const seGuardoCorrectamente = await guardarEntreno(entrenoGuardado)
+      const datosDelEntreno = obtenerEntrenoParaGuardar()
+      const seGuardo = modoEdicion
+        ? await actualizarEntreno(entrenoGuardado.id, datosDelEntreno)
+        : await guardarEntreno(datosDelEntreno)
 
-      if (seGuardoCorrectamente) {
+      if (seGuardo) {
         permitirSalidaSinConfirmacion()
         navegar("/", { replace: true })
         return
       }
 
       setEstaGuardando(false)
-      setMensajeDeError("No se pudo guardar el entreno. Inténtalo de nuevo.")
+      setMensajeDeError(
+        modoEdicion
+          ? "No se pudieron guardar los cambios. Inténtalo de nuevo."
+          : "No se pudo guardar el entreno. Inténtalo de nuevo.",
+      )
     } catch (error) {
       console.error("No se pudo guardar el entreno.", error)
       setEstaGuardando(false)
-      setMensajeDeError("No se pudo guardar el entreno. Inténtalo de nuevo.")
+      setMensajeDeError(
+        modoEdicion
+          ? "No se pudieron guardar los cambios. Inténtalo de nuevo."
+          : "No se pudo guardar el entreno. Inténtalo de nuevo.",
+      )
     }
   }
 
   return (
     <>
       <BarraSuperiorEntreno
-        nombreRutina={rutinaActual.nombre}
-        fechaDelEntreno={fechaDelEntreno}
-        esDiaAnterior={esDiaAnterior}
+        nombreRutina={nombreRutina}
+        fechaDelEntreno={modoEdicion ? undefined : fechaDelEntreno}
+        esDiaAnterior={!modoEdicion && esDiaAnterior}
+        etiqueta={modoEdicion ? "Editando entreno" : undefined}
       >
         <DialogoAgregarEjercicio
           alAgregarEjercicio={agregarEjercicio}
-          alGuardarEnLaRutina={(nombreEjercicio) =>
-            agregarEjercicioARutina(rutinaActual.id, nombreEjercicio)
+          alGuardarEnLaRutina={
+            modoEdicion
+              ? undefined
+              : (nombreEjercicio) =>
+                  agregarEjercicioARutina(rutinaActual.id, nombreEjercicio)
           }
+          mostrarOpcionRutina={!modoEdicion}
         />
       </BarraSuperiorEntreno>
 
       <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-5 pt-6 pb-36">
+        {modoEdicion ? (
+          <div className="space-y-2">
+            <label
+              htmlFor="fecha-del-entreno"
+              className="text-sm font-medium text-foreground"
+            >
+              Fecha del entreno
+            </label>
+            <Input
+              id="fecha-del-entreno"
+              type="date"
+              max={fechaActualEnFormatoIso}
+              value={fechaDelEntrenoEnFormatoIso}
+              onChange={manejarCambioDeFecha}
+              className="h-11 rounded-xl"
+            />
+          </div>
+        ) : null}
+
         {ejercicioActual ? (
           <section
             className="flex flex-col gap-4"
@@ -236,6 +385,7 @@ function ContenidoEntreno({
                 key={ejercicioActual.id}
                 nombreActual={ejercicioActual.nombre}
                 alRenombrar={manejarRenombrarEjercicio}
+                mostrarOpcionRutina={!modoEdicion}
               />
 
               <Button
@@ -256,6 +406,7 @@ function ContenidoEntreno({
                   key={serie.id}
                   numeroSerie={indiceSerie + 1}
                   serie={serie}
+                  puedeEliminarSerie={ejercicioActual.series.length > 1}
                   alCambiarKilos={(valor) =>
                     actualizarSerie(indiceSerie, "kilos", valor)
                   }
@@ -263,6 +414,7 @@ function ContenidoEntreno({
                     actualizarSerie(indiceSerie, "repeticiones", valor)
                   }
                   alAlternarHecha={() => alternarSerieHecha(indiceSerie)}
+                  alEliminarSerie={() => eliminarSerie(indiceSerie)}
                 />
               ))}
             </div>
@@ -276,6 +428,13 @@ function ContenidoEntreno({
               <Plus aria-hidden="true" />
               Agregar serie
             </Button>
+
+            {modoEdicion ? null : (
+              <HistorialEntreno
+                key={ejercicioActual.id}
+                entrenos={entrenosDeLaRutina}
+              />
+            )}
           </section>
         ) : (
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -284,26 +443,58 @@ function ContenidoEntreno({
         )}
 
         {mensajeDeError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {mensajeDeError}
-          </p>
+          <div className="space-y-2">
+            <p role="alert" className="text-sm text-destructive">
+              {mensajeDeError}
+            </p>
+            {modoEdicion ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-full"
+                onClick={manejarGuardarEntreno}
+                disabled={estaGuardando || totalEjercicios === 0}
+              >
+                Reintentar
+              </Button>
+            ) : null}
+          </div>
         ) : null}
 
         {esUltimoEjercicio || totalEjercicios === 0 ? (
-          <Button
-            type="button"
-            className="h-12 w-full rounded-xl bg-emerald-500 text-base font-semibold text-white hover:bg-emerald-400"
-            onClick={manejarGuardarEntreno}
-            disabled={estaGuardando || totalEjercicios === 0}
-          >
-            {estaGuardando ? "Guardando..." : "Guardar entreno"}
-          </Button>
+          <div className={modoEdicion ? "grid grid-cols-2 gap-2" : undefined}>
+            {modoEdicion ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 w-full rounded-xl"
+                onClick={manejarCancelarEdicion}
+                disabled={estaGuardando}
+              >
+                Cancelar
+              </Button>
+            ) : null}
+
+            <Button
+              type="button"
+              className="h-12 w-full rounded-xl bg-emerald-500 text-base font-semibold text-white hover:bg-emerald-400"
+              onClick={manejarGuardarEntreno}
+              disabled={estaGuardando || totalEjercicios === 0}
+            >
+              {estaGuardando
+                ? "Guardando..."
+                : modoEdicion
+                  ? "Guardar cambios"
+                  : "Guardar entreno"}
+            </Button>
+          </div>
         ) : null}
       </main>
 
       <BarraInferiorEntreno
         nombreEjercicio={ejercicioActual?.nombre ?? ""}
-        nombreRutina={rutinaActual.nombre}
+        nombreRutina={nombreRutina}
         numeroEjercicioActual={numeroEjercicioActual}
         totalEjercicios={totalEjercicios}
         puedeRetroceder={puedeRetroceder}
@@ -316,7 +507,42 @@ function ContenidoEntreno({
         estaAbierto={bloqueador.state === "blocked"}
         alSeguirEditando={() => bloqueador.reset?.()}
         alDescartar={() => bloqueador.proceed?.()}
+        modoEdicion={modoEdicion}
       />
+
+      {modoEdicion ? (
+        <AlertDialog
+          open={estaConfirmandoCancelacion}
+          onOpenChange={setEstaConfirmandoCancelacion}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                ¿Descartar los cambios?
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Se perderán los cambios que hiciste en este entreno.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+
+            <AlertDialogFooter>
+              <AlertDialogCancel className="h-10 rounded-full">
+                Seguir editando
+              </AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                className="h-10 rounded-full"
+                onClick={() => {
+                  permitirSalidaSinConfirmacion()
+                  navegar("/", { replace: true })
+                }}
+              >
+                Descartar cambios
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
 
       <AlertDialog
         open={estaConfirmandoEliminacion}
@@ -336,22 +562,24 @@ function ContenidoEntreno({
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          <div className="flex items-start gap-2">
-            <Checkbox
-              id="quitar-ejercicio-de-rutina"
-              className="mt-0.5"
-              checked={quitarDeLaRutina}
-              onCheckedChange={(marcada) =>
-                setQuitarDeLaRutina(marcada === true)
-              }
-            />
-            <label
-              htmlFor="quitar-ejercicio-de-rutina"
-              className="text-sm leading-snug text-muted-foreground"
-            >
-              Quitar también de la rutina para la próxima vez
-            </label>
-          </div>
+          {!modoEdicion ? (
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="quitar-ejercicio-de-rutina"
+                className="mt-0.5"
+                checked={quitarDeLaRutina}
+                onCheckedChange={(marcada) =>
+                  setQuitarDeLaRutina(marcada === true)
+                }
+              />
+              <label
+                htmlFor="quitar-ejercicio-de-rutina"
+                className="text-sm leading-snug text-muted-foreground"
+              >
+                Quitar también de la rutina para la próxima vez
+              </label>
+            </div>
+          ) : null}
 
           <AlertDialogFooter>
             <AlertDialogCancel className="h-10 rounded-full">
@@ -363,7 +591,11 @@ function ContenidoEntreno({
               onClick={async () => {
                 const nombreEjercicio = ejercicioActual?.nombre
 
-                if (quitarDeLaRutina && nombreEjercicio) {
+                if (
+                  !modoEdicion &&
+                  quitarDeLaRutina &&
+                  nombreEjercicio
+                ) {
                   await quitarEjercicioDeRutina(
                     rutinaActual.id,
                     nombreEjercicio,

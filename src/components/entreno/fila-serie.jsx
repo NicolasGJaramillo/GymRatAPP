@@ -1,4 +1,4 @@
-import { Check } from "lucide-react"
+import { Check, X } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 
 import { Button } from "@/components/ui/button"
@@ -9,14 +9,16 @@ import { CampoNumericoPildora } from "./campo-numerico-pildora.jsx"
 export function FilaSerie({
   numeroSerie,
   serie,
+  puedeEliminarSerie,
   alCambiarKilos,
   alCambiarRepeticiones,
   alAlternarHecha,
+  alEliminarSerie,
 }) {
   const reducirMovimiento = useReducedMotion()
 
   return (
-    <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_minmax(0,1fr)_2.25rem] items-center gap-2">
+    <div className="grid grid-cols-[1.25rem_minmax(0,1fr)_minmax(0,1fr)_2.25rem_2.25rem] items-center gap-1.5">
       <span className="text-center text-sm font-medium text-muted-foreground tabular-nums">
         {numeroSerie}
       </span>
@@ -67,6 +69,19 @@ export function FilaSerie({
         >
           <Check aria-hidden="true" />
         </motion.span>
+      </Button>
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-9 rounded-full text-muted-foreground hover:text-destructive"
+        aria-label="Eliminar serie"
+        title="Eliminar serie"
+        disabled={!puedeEliminarSerie}
+        onClick={alEliminarSerie}
+      >
+        <X aria-hidden="true" />
       </Button>
     </div>
   )

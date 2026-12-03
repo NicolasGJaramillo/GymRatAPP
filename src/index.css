@@ -130,7 +130,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-slot="accordion-content"] {
+  [data-slot="accordion-content"],
+  [data-slot="collapsible-content"] {
     animation: none !important;
     }
 }

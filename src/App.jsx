@@ -19,6 +19,10 @@ const enrutador = createBrowserRouter([
         element: <Inicio />,
       },
       {
+        path: "/entreno/editar/:idEntreno",
+        element: <PaginaEntreno />,
+      },
+      {
         path: "/entreno/:idRutina",
         element: <PaginaEntreno />,
       },

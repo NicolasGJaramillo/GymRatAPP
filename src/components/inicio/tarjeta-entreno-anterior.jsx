@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { Check, Trash2 } from "lucide-react"
+import { Check, Pencil, Trash2 } from "lucide-react"
+import { Link } from "react-router-dom"
 
 import {
   AccordionContent,
@@ -89,7 +90,18 @@ export function TarjetaEntrenoAnterior({ entreno, alEliminar }) {
               ))
             )}
 
-            <div className="flex justify-end pt-1">
+            <div className="flex items-center justify-end gap-1 pt-1">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="h-8 rounded-full"
+              >
+                <Link to={`/entreno/editar/${encodeURIComponent(entreno.id)}`}>
+                  <Pencil aria-hidden="true" />
+                  Editar
+                </Link>
+              </Button>
               <Button
                 type="button"
                 variant="ghost"

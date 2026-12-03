@@ -12,6 +12,7 @@ export function DialogoDescartarEntreno({
   estaAbierto,
   alSeguirEditando,
   alDescartar,
+  modoEdicion = false,
 }) {
   return (
     <Dialog
@@ -24,9 +25,15 @@ export function DialogoDescartarEntreno({
     >
       <DialogContent showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>¿Descartar este entreno?</DialogTitle>
+          <DialogTitle>
+            {modoEdicion
+              ? "¿Descartar los cambios?"
+              : "¿Descartar este entreno?"}
+          </DialogTitle>
           <DialogDescription>
-            Perderás los datos que registraste y el entreno no se guardará.
+            {modoEdicion
+              ? "Se perderán los cambios que hiciste en este entreno."
+              : "Perderás los datos que registraste y el entreno no se guardará."}
           </DialogDescription>
         </DialogHeader>
 
@@ -45,7 +52,7 @@ export function DialogoDescartarEntreno({
             className="h-10 rounded-full"
             onClick={alDescartar}
           >
-            Descartar entreno
+            {modoEdicion ? "Descartar cambios" : "Descartar entreno"}
           </Button>
         </DialogFooter>
       </DialogContent>

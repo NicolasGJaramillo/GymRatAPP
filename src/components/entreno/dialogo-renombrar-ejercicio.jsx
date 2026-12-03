@@ -13,7 +13,11 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 
-export function DialogoRenombrarEjercicio({ nombreActual, alRenombrar }) {
+export function DialogoRenombrarEjercicio({
+  nombreActual,
+  alRenombrar,
+  mostrarOpcionRutina = true,
+}) {
   const [estaAbierto, setEstaAbierto] = useState(false)
   const [nombre, setNombre] = useState(nombreActual)
   const [actualizarEnLaRutina, setActualizarEnLaRutina] = useState(false)
@@ -114,22 +118,24 @@ export function DialogoRenombrarEjercicio({ nombreActual, alRenombrar }) {
               ) : null}
             </div>
 
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="actualizar-nombre-en-rutina"
-                className="mt-0.5"
-                checked={actualizarEnLaRutina}
-                onCheckedChange={(marcada) =>
-                  setActualizarEnLaRutina(marcada === true)
-                }
-              />
-              <label
-                htmlFor="actualizar-nombre-en-rutina"
-                className="text-sm leading-snug text-muted-foreground"
-              >
-                Actualizar también el nombre en la rutina
-              </label>
-            </div>
+            {mostrarOpcionRutina ? (
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="actualizar-nombre-en-rutina"
+                  className="mt-0.5"
+                  checked={actualizarEnLaRutina}
+                  onCheckedChange={(marcada) =>
+                    setActualizarEnLaRutina(marcada === true)
+                  }
+                />
+                <label
+                  htmlFor="actualizar-nombre-en-rutina"
+                  className="text-sm leading-snug text-muted-foreground"
+                >
+                  Actualizar también el nombre en la rutina
+                </label>
+              </div>
+            ) : null}
 
             <DialogFooter>
               <Button

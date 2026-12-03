@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input"
 export function DialogoAgregarEjercicio({
   alAgregarEjercicio,
   alGuardarEnLaRutina,
+  mostrarOpcionRutina = true,
 }) {
   const [estaAbierto, setEstaAbierto] = useState(false)
   const [nombreNuevoEjercicio, setNombreNuevoEjercicio] = useState("")
@@ -44,7 +45,7 @@ export function DialogoAgregarEjercicio({
     setEstaGuardando(true)
 
     try {
-      if (guardarEnLaRutina) {
+      if (guardarEnLaRutina && alGuardarEnLaRutina) {
         const seGuardoEnLaRutina =
           await alGuardarEnLaRutina(nombreNormalizado)
 
@@ -112,22 +113,24 @@ export function DialogoAgregarEjercicio({
               ) : null}
             </div>
 
-            <div className="flex items-start gap-2">
-              <Checkbox
-                id="guardar-ejercicio-en-rutina"
-                className="mt-0.5"
-                checked={guardarEnLaRutina}
-                onCheckedChange={(marcada) =>
-                  setGuardarEnLaRutina(marcada === true)
-                }
-              />
-              <label
-                htmlFor="guardar-ejercicio-en-rutina"
-                className="text-sm leading-snug text-muted-foreground"
-              >
-                Guardar también en esta rutina para la próxima vez
-              </label>
-            </div>
+            {mostrarOpcionRutina ? (
+              <div className="flex items-start gap-2">
+                <Checkbox
+                  id="guardar-ejercicio-en-rutina"
+                  className="mt-0.5"
+                  checked={guardarEnLaRutina}
+                  onCheckedChange={(marcada) =>
+                    setGuardarEnLaRutina(marcada === true)
+                  }
+                />
+                <label
+                  htmlFor="guardar-ejercicio-en-rutina"
+                  className="text-sm leading-snug text-muted-foreground"
+                >
+                  Guardar también en esta rutina para la próxima vez
+                </label>
+              </div>
+            ) : null}
 
             <DialogFooter>
               <Button

@@ -100,6 +100,46 @@ export function useEntrenosGuardados() {
     }
   }
 
+  async function actualizarEntreno(idEntreno, datosDelEntreno) {
+    if (!idUsuario) {
+      return false
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from("entrenos")
+        .update({
+          fecha: datosDelEntreno.fecha,
+          rutina: datosDelEntreno.rutina,
+          ejercicios: datosDelEntreno.ejercicios,
+        })
+        .eq("id", idEntreno)
+        .eq("user_id", idUsuario)
+        .select("id, fecha, rutina, ejercicios")
+        .maybeSingle()
+
+      if (error || !data) {
+        console.error("No se pudo actualizar el entreno.", error)
+        return false
+      }
+
+      setEntrenosGuardados((entrenosActuales) =>
+        entrenosActuales
+          .map((entrenoGuardado) =>
+            entrenoGuardado.id === idEntreno ? data : entrenoGuardado,
+          )
+          .sort((primerEntreno, segundoEntreno) =>
+            segundoEntreno.fecha.localeCompare(primerEntreno.fecha),
+          ),
+      )
+
+      return true
+    } catch (error) {
+      console.error("No se pudo actualizar el entreno.", error)
+      return false
+    }
+  }
+
   async function eliminarEntreno(idEntreno) {
     if (!idUsuario) {
       return false
@@ -136,6 +176,7 @@ export function useEntrenosGuardados() {
     errorEntrenos,
     recargarEntrenos,
     guardarEntreno,
+    actualizarEntreno,
     eliminarEntreno,
   }
 }

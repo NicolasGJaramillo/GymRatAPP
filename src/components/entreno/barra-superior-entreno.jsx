@@ -7,6 +7,7 @@ export function BarraSuperiorEntreno({
   nombreRutina,
   fechaDelEntreno,
   esDiaAnterior,
+  etiqueta,
   children,
 }) {
   return (
@@ -28,7 +29,14 @@ export function BarraSuperiorEntreno({
             {nombreRutina}
           </h1>
           <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="truncate">{fechaDelEntreno}</span>
+            {fechaDelEntreno ? (
+              <span className="truncate">{fechaDelEntreno}</span>
+            ) : null}
+            {etiqueta ? (
+              <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500">
+                {etiqueta}
+              </span>
+            ) : null}
             {esDiaAnterior ? (
               <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                 Día anterior
@@ -37,7 +45,11 @@ export function BarraSuperiorEntreno({
           </p>
         </div>
 
-        {children ? <div className="ml-auto shrink-0">{children}</div> : null}
+        {children ? (
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {children}
+          </div>
+        ) : null}
       </div>
     </header>
   )
